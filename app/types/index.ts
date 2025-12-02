@@ -18,3 +18,14 @@ export interface MapMarker {
   createdAt: number
 }
 
+export interface MapArea {
+  id: string
+  description: string // описание области
+  color: string // цвет бордера (hex)
+  x: number // позиция центра в процентах относительно карты
+  y: number
+  width: number // ширина области в пикселях
+  height: number // высота области в пикселях
+  createdAt: number
+}
+

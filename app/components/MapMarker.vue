@@ -1,9 +1,11 @@
 <template>
   <div
+    ref="markerElement"
     class="map-marker"
+    :class="{ 'can-drag': isShiftPressed, 'can-resize': isCtrlPressed }"
     :style="markerStyle"
-    @mousedown.stop="handleDragStart"
-    @touchstart.stop="handleDragStart">
+    @mousedown.stop="handleMouseDown"
+    :title="getMarkerTitle()">
     <img :src="marker.image" :alt="marker.name" class="marker-image" />
     <button 
       @click.stop="emit('remove', marker.id)" 
@@ -25,8 +27,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   remove: [id: string]
-  dragStart: [marker: MapMarker, event: MouseEvent | TouchEvent]
+  dragStart: [marker: MapMarker, event: MouseEvent]
+  resizeStart: [marker: MapMarker, event: MouseEvent]
 }>()
+
+const markerElement = ref<HTMLElement | null>(null)
+const isShiftPressed = ref(false)
+const isCtrlPressed = ref(false)
 
 const markerStyle = computed(() => ({
   left: `${props.marker.x}%`,
@@ -36,23 +43,92 @@ const markerStyle = computed(() => ({
   transformOrigin: 'center center'
 }))
 
-const handleDragStart = (event: MouseEvent | TouchEvent) => {
-  emit('dragStart', props.marker, event)
+// Отслеживание состояния клавиш Shift и Ctrl
+const handleKeyDown = (event: KeyboardEvent) => {
+  if (event.key === 'Shift') {
+    isShiftPressed.value = true
+  }
+  if (event.key === 'Control' || event.key === 'Meta') {
+    isCtrlPressed.value = true
+  }
+}
+
+const handleKeyUp = (event: KeyboardEvent) => {
+  if (event.key === 'Shift') {
+    isShiftPressed.value = false
+  }
+  if (event.key === 'Control' || event.key === 'Meta') {
+    isCtrlPressed.value = false
+  }
+}
+
+const handleBlur = () => {
+  isShiftPressed.value = false
+  isCtrlPressed.value = false
+}
+
+const getMarkerTitle = () => {
+  if (isCtrlPressed.value) {
+    return 'Зажмите и перетащите для изменения размера'
+  }
+  if (isShiftPressed.value) {
+    return 'Зажмите и перетащите для перемещения'
+  }
+  return 'Зажмите Shift для перемещения, Ctrl для изменения размера'
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyDown)
+  window.addEventListener('keyup', handleKeyUp)
+  // Сбрасываем состояние при потере фокуса окна
+  window.addEventListener('blur', handleBlur)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown)
+  window.removeEventListener('keyup', handleKeyUp)
+  window.removeEventListener('blur', handleBlur)
+})
+
+const handleMouseDown = (event: MouseEvent) => {
+  // Изменение размера при зажатом Ctrl
+  if (event.ctrlKey || event.metaKey) {
+    emit('resizeStart', props.marker, event)
+    return
+  }
+  
+  // Перетаскивание только при зажатой клавише Shift
+  if (event.shiftKey) {
+    emit('dragStart', props.marker, event)
+  }
 }
 </script>
 
 <style scoped>
 .map-marker {
   position: absolute;
-  cursor: move;
+  cursor: default;
   z-index: 100;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+  transition: cursor 0.1s ease;
 }
 
-.map-marker:active {
+.map-marker.can-drag {
+  cursor: move;
+}
+
+.map-marker.can-drag:active {
   cursor: grabbing;
+}
+
+.map-marker.can-resize {
+  cursor: nwse-resize;
+}
+
+.map-marker.can-resize:active {
+  cursor: nwse-resize;
 }
 
 .marker-image {

@@ -11,9 +11,14 @@
       <ImageViewer
         :image-preview="imagePreview"
         :markers="mapMarkers"
+        :areas="mapAreas"
         @remove="removeImage"
         @update-marker-position="handleMarkerPositionUpdate"
-        @remove-marker="handleRemoveMarker" />
+        @update-marker-size="handleMarkerSizeUpdate"
+        @remove-marker="handleRemoveMarker"
+        @update-area-position="handleAreaPositionUpdate"
+        @update-area-size="handleAreaSizeUpdate"
+        @remove-area="handleRemoveArea" />
 
       <!-- Панели управления под изображением -->
       <div class="panels-row">
@@ -22,12 +27,16 @@
           <div class="control-panel">
             <h3 class="panel-title">Настройки</h3>
             <div class="control-item">
-              <label class="control-label">Параметр 1</label>
-              <input type="text" class="control-input" placeholder="Значение" />
+              <label class="control-label">Название локации</label>
+              <input type="text" class="control-input" placeholder="Значение" v-model="locationName" />
             </div>
             <div class="control-item">
-              <label class="control-label">Параметр 2</label>
-              <input type="range" min="0" max="100" value="50" class="control-slider" />
+              <label class="control-label">Ссылка на локацию</label>
+              <input type="text" class="control-input" placeholder="Значение" v-model="locationLink" />
+            </div>
+            <div class="control-item">
+              <label class="control-label">Ссылка на ЛД локации</label>
+              <input type="text" class="control-input" placeholder="Значение" v-model="locationLdLink" />
             </div>
             <div class="control-item">
               <label class="control-label">Опция</label>
@@ -52,6 +61,11 @@
             <div class="control-item">
               <button @click="openMarkerModal" class="action-button">
                 Добавить изображение на карту
+              </button>
+            </div>
+            <div class="control-item">
+              <button @click="openAreaModal" class="action-button">
+                Добавить область на карту
               </button>
             </div>
             <div class="control-item">
@@ -89,6 +103,10 @@
     <MarkerModal
       v-model="isMarkerModalOpen"
       @submit="handleMarkerSubmit" />
+    
+    <AreaModal
+      v-model="isAreaModalOpen"
+      @submit="handleAreaSubmit" />
   </div>
 </template>
 
@@ -121,9 +139,37 @@ const {
   addMarker,
   removeMarker,
   updateMarkerPosition,
+  updateMarkerSize,
   loadMarkersFromStorage,
   saveMarkersToStorage
 } = useMarkers()
+
+const {
+  mapAreas,
+  isAreaModalOpen,
+  openAreaModal,
+  closeAreaModal,
+  addArea,
+  removeArea,
+  updateAreaPosition,
+  updateAreaSize,
+  loadAreasFromStorage,
+  saveAreasToStorage
+} = useAreas()
+
+const locationName = ref('')
+const locationLink = ref('')
+const locationLdLink = ref('')
+
+watch(locationName, (newVal) => {
+  localStorage.setItem('rolka-map-location-name', newVal)
+})
+watch(locationLink, (newVal) => {
+  localStorage.setItem('rolka-map-location-link', newVal)
+})
+watch(locationLdLink, (newVal) => {
+  localStorage.setItem('rolka-map-location-ld-link', newVal)
+})
 
 // Ref для input загрузки данных
 const loadDataInput = ref<HTMLInputElement | null>(null)
@@ -153,6 +199,26 @@ const handleMarkerPositionUpdate = (id: string, x: number, y: number) => {
   updateMarkerPosition(id, x, y)
 }
 
+const handleMarkerSizeUpdate = (id: string, width: number) => {
+  updateMarkerSize(id, width)
+}
+
+const handleAreaPositionUpdate = (id: string, x: number, y: number) => {
+  updateAreaPosition(id, x, y)
+}
+
+const handleAreaSizeUpdate = (id: string, width: number, height: number) => {
+  updateAreaSize(id, width, height)
+}
+
+const handleRemoveArea = (id: string) => {
+  removeArea(id)
+}
+
+const handleAreaSubmit = (data: { description: string, color: string }) => {
+  addArea(data.description, data.color)
+}
+
 // Сохранение всех данных в JSON файл
 const saveData = () => {
   // Собираем все данные
@@ -165,7 +231,11 @@ const saveData = () => {
       size: selectedImage.value?.size || null
     },
     owners: owners.value || [],
-    markers: mapMarkers.value || []
+    markers: mapMarkers.value || [],
+    areas: mapAreas.value || [],
+    locationName: locationName.value || '',
+    locationLink: locationLink.value || '',
+    locationLdLink: locationLdLink.value || ''
   }
   
   // Преобразуем в JSON с красивым форматированием
@@ -280,9 +350,25 @@ const handleLoadDataFile = async (event: Event) => {
       saveMarkersToStorage()
     }
     
+    // Восстанавливаем области
+    if (data.areas && Array.isArray(data.areas)) {
+      mapAreas.value = data.areas
+      saveAreasToStorage()
+    }
+    
     // Сбрасываем input, чтобы можно было загрузить тот же файл снова
     if (loadDataInput.value) {
       loadDataInput.value.value = ''
+    }
+
+    if (data.locationName) {
+      locationName.value = data.locationName
+    }
+    if (data.locationLink) {
+      locationLink.value = data.locationLink
+    }
+    if (data.locationLdLink) {
+      locationLdLink.value = data.locationLdLink
     }
     
     alert('Данные успешно загружены!')
@@ -297,6 +383,11 @@ onMounted(() => {
   loadImageFromStorage()
   loadOwnersFromStorage()
   loadMarkersFromStorage()
+  loadAreasFromStorage()
+  
+  locationName.value = localStorage.getItem('rolka-map-location-name') || ''
+  locationLink.value = localStorage.getItem('rolka-map-location-link') || ''
+  locationLdLink.value = localStorage.getItem('rolka-map-location-ld-link') || ''
   
   // Обработка клавиши Escape для закрытия модальных окон
   const handleEscape = (event: KeyboardEvent) => {
@@ -306,6 +397,9 @@ onMounted(() => {
       }
       if (isMarkerModalOpen.value) {
         closeMarkerModal()
+      }
+      if (isAreaModalOpen.value) {
+        closeAreaModal()
       }
     }
   }

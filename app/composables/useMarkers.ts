@@ -66,6 +66,14 @@ export const useMarkers = () => {
     }
   }
 
+  const updateMarkerSize = (markerId: string, width: number) => {
+    const marker = mapMarkers.value.find(m => m.id === markerId)
+    if (marker) {
+      marker.width = width
+      saveMarkersToStorage()
+    }
+  }
+
   const openMarkerModal = () => {
     isMarkerModalOpen.value = true
   }
@@ -97,6 +105,7 @@ export const useMarkers = () => {
     addMarker,
     removeMarker,
     updateMarkerPosition,
+    updateMarkerSize,
     loadMarkersFromStorage,
     saveMarkersToStorage
   }
