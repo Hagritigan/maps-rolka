@@ -28,8 +28,7 @@
             <input
               v-model="form.color"
               type="color"
-              class="color-input"
-              value="#3b82f6" />
+              class="color-input" />
             <input
               v-model="form.color"
               type="text"
